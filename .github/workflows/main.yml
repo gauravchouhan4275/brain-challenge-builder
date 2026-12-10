@@ -1,0 +1,51 @@
+name: Build Play Store AAB
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Update Package Name and Sign AAB
+        run: |
+          mkdir -p work out
+          unzip -q Brain_Challenge_v2_mit.aab -d work
+          
+          python3 -c '
+          with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
+              data = f.read()
+          old_pkg = b"appinventor.ai_gauravchouhan4275.Brain_Challenge"
+          new_pkg = b"com.gauravapps.brainchallenge"
+          old_entry = bytes([len(old_pkg)]) + old_pkg
+          new_entry = bytes([len(new_pkg)]) + new_pkg
+          assert old_entry in data, "Old package name not found!"
+          data = data.replace(old_entry, new_entry)
+          with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
+              f.write(data)
+          print("Package name updated cleanly!")
+          '
+          
+          cd work && zip -qr ../unsigned.aab . && cd ..
+          
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore android.keystore -storepass android -keypass android \
+            unsigned.aab androidkey
+          
+          cp unsigned.aab out/Brain_Challenge_v2_PlayStore.aab
+
+      - name: Upload Play Store Ready AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Brain_Challenge_v2_PlayStore
+          path: out/Brain_Challenge_v2_PlayStore.aab
+          
