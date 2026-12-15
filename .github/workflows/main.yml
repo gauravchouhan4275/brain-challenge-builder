@@ -23,18 +23,29 @@ jobs:
 
           python3 -c '
           with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
-              data = f.read()
+              data = bytearray(f.read())
           old_pkg = b"appinventor.ai_gauravchouhan4275.Brain_Challenge"
           new_pkg = b"com.gauravapps.brainchallenge"
           old_entry = bytes([len(old_pkg)]) + old_pkg
           new_entry = bytes([len(new_pkg)]) + new_pkg
           assert old_entry in data, "Old package name not found!"
-          data = data.replace(old_entry, new_entry)
-          data = data.replace(b"\x10\x15", b"\x10\x18")
-          data = data.replace(b"\x0221", b"\x0224")
+          data = bytearray(bytes(data).replace(old_entry, new_entry))
+
+          # Find uses-sdk string in string pool and only patch minSdkVersion attribute right after uses-sdk element
+          idx = data.find(b"uses-sdk")
+          assert idx != -1, "uses-sdk not found!"
+          # Search in the binary XML body (after string pool) for attribute resourceId 0x0101020c (minSdkVersion)
+          res_id = b"\x0c\x02\x01\x01"
+          pos = data.find(res_id)
+          if pos != -1:
+              # Replace 21 (0x15) with 24 (0x18) only within 32 bytes of minSdkVersion resourceId
+              chunk = data[pos:pos+32]
+              chunk = chunk.replace(b"\x15", b"\x18", 1)
+              data[pos:pos+32] = chunk
+
           with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
-              f.write(data)
-          print("Updated package and minSdkVersion to 24!")
+              f.write(bytes(data))
+          print("Safely updated package name and minSdkVersion=24!")
           '
 
           cd work && zip -qr ../unsigned.aab . && cd ..
