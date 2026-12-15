@@ -18,8 +18,6 @@ jobs:
 
       - name: Update Package Name, MinSDK 24 and Sign AAB
         run: |
-          pip install protobuf
-          wget -q https://githubusercontent.com -O Resources.proto || true
           mkdir -p work out
           unzip -q Brain_Challenge_v2_mit.aab -d work
 
@@ -32,11 +30,11 @@ jobs:
           new_entry = bytes([len(new_pkg)]) + new_pkg
           assert old_entry in data, "Old package name not found!"
           data = data.replace(old_entry, new_entry)
-          # Update minSdkVersion 21 (0x15) to 24 (0x18) in binary proto attribute
           data = data.replace(b"\x10\x15", b"\x10\x18")
+          data = data.replace(b"\x0221", b"\x0224")
           with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
               f.write(data)
-          print("Package name and minSdkVersion 24 updated cleanly!")
+          print("Updated package and minSdkVersion to 24!")
           '
 
           cd work && zip -qr ../unsigned.aab . && cd ..
