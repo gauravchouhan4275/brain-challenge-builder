@@ -20,6 +20,7 @@ jobs:
         run: |
           mkdir -p work out
           unzip -q Brain_Challenge_v2_mit.aab -d work
+          rm -rf work/META-INF
 
           python3 -c '
           def read_varint(buf, i):
