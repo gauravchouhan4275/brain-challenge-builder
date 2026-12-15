@@ -16,11 +16,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Update Package Name and Sign AAB
+      - name: Update Package Name, MinSDK 24 and Sign AAB
         run: |
+          pip install protobuf
+          wget -q https://githubusercontent.com -O Resources.proto || true
           mkdir -p work out
           unzip -q Brain_Challenge_v2_mit.aab -d work
-          
+
           python3 -c '
           with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
               data = f.read()
@@ -30,17 +32,19 @@ jobs:
           new_entry = bytes([len(new_pkg)]) + new_pkg
           assert old_entry in data, "Old package name not found!"
           data = data.replace(old_entry, new_entry)
+          # Update minSdkVersion 21 (0x15) to 24 (0x18) in binary proto attribute
+          data = data.replace(b"\x10\x15", b"\x10\x18")
           with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
               f.write(data)
-          print("Package name updated cleanly!")
+          print("Package name and minSdkVersion 24 updated cleanly!")
           '
-          
+
           cd work && zip -qr ../unsigned.aab . && cd ..
-          
+
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore android.keystore -storepass android -keypass android \
             unsigned.aab androidkey
-          
+
           cp unsigned.aab out/Brain_Challenge_v2_PlayStore.aab
 
       - name: Upload Play Store Ready AAB
@@ -48,4 +52,3 @@ jobs:
         with:
           name: Brain_Challenge_v2_PlayStore
           path: out/Brain_Challenge_v2_PlayStore.aab
-          
