@@ -16,36 +16,86 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Update Package Name, MinSDK 24 and Sign AAB
+      - name: Safely Patch AAB with Protobuf & Validate
         run: |
           mkdir -p work out
           unzip -q Brain_Challenge_v2_mit.aab -d work
 
           python3 -c '
+          def read_varint(buf, i):
+              val = 0
+              shift = 0
+              while True:
+                  b = buf[i]
+                  i += 1
+                  val |= (b & 0x7f) << shift
+                  if not (b & 0x80):
+                      return val, i
+                  shift += 7
+
+          def write_varint(val):
+              out = bytearray()
+              while True:
+                  b = val & 0x7f
+                  val >>= 7
+                  if val:
+                      out.append(b | 0x80)
+                  else:
+                      out.append(b)
+                      return bytes(out)
+
+          def patch_pb(buf, in_min_sdk=False):
+              i = 0
+              out = bytearray()
+              fields = []
+              while i < len(buf):
+                  tag, i = read_varint(buf, i)
+                  fn, wt = tag >> 3, tag & 7
+                  if wt == 0:
+                      val, i = read_varint(buf, i)
+                      fields.append((tag, wt, val))
+                  elif wt == 1:
+                      val = buf[i:i+8]; i += 8
+                      fields.append((tag, wt, val))
+                  elif wt == 2:
+                      ln, i = read_varint(buf, i)
+                      val = buf[i:i+ln]; i += ln
+                      fields.append((tag, wt, val))
+                  elif wt == 5:
+                      val = buf[i:i+4]; i += 4
+                      fields.append((tag, wt, val))
+                  else:
+                      return None
+
+              has_min_sdk = any(wt == 2 and val == b"minSdkVersion" for _, wt, val in fields)
+              for tag, wt, val in fields:
+                  out.extend(write_varint(tag))
+                  if wt == 0:
+                      if (in_min_sdk or has_min_sdk) and val == 21:
+                          val = 24
+                      out.extend(write_varint(val))
+                  elif wt in (1, 5):
+                      out.extend(val)
+                  elif wt == 2:
+                      if val == b"appinventor.ai_gauravchouhan4275.Brain_Challenge":
+                          val = b"com.gauravapps.brainchallenge"
+                      elif (in_min_sdk or has_min_sdk) and val == b"21":
+                          val = b"24"
+                      else:
+                          sub = patch_pb(val, in_min_sdk or has_min_sdk)
+                          if sub is not None:
+                              val = sub
+                      out.extend(write_varint(len(val)))
+                      out.extend(val)
+              return bytes(out)
+
           with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
-              data = bytearray(f.read())
-          old_pkg = b"appinventor.ai_gauravchouhan4275.Brain_Challenge"
-          new_pkg = b"com.gauravapps.brainchallenge"
-          old_entry = bytes([len(old_pkg)]) + old_pkg
-          new_entry = bytes([len(new_pkg)]) + new_pkg
-          assert old_entry in data, "Old package name not found!"
-          data = bytearray(bytes(data).replace(old_entry, new_entry))
-
-          # Find uses-sdk string in string pool and only patch minSdkVersion attribute right after uses-sdk element
-          idx = data.find(b"uses-sdk")
-          assert idx != -1, "uses-sdk not found!"
-          # Search in the binary XML body (after string pool) for attribute resourceId 0x0101020c (minSdkVersion)
-          res_id = b"\x0c\x02\x01\x01"
-          pos = data.find(res_id)
-          if pos != -1:
-              # Replace 21 (0x15) with 24 (0x18) only within 32 bytes of minSdkVersion resourceId
-              chunk = data[pos:pos+32]
-              chunk = chunk.replace(b"\x15", b"\x18", 1)
-              data[pos:pos+32] = chunk
-
+              raw = f.read()
+          patched = patch_pb(raw)
+          assert patched is not None and b"com.gauravapps.brainchallenge" in patched
           with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
-              f.write(bytes(data))
-          print("Safely updated package name and minSdkVersion=24!")
+              f.write(patched)
+          print("Protobuf AndroidManifest patched cleanly!")
           '
 
           cd work && zip -qr ../unsigned.aab . && cd ..
@@ -53,6 +103,9 @@ jobs:
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore android.keystore -storepass android -keypass android \
             unsigned.aab androidkey
+
+          wget -q https://github.com -O bundletool.jar
+          java -jar bundletool.jar validate --bundle=unsigned.aab
 
           cp unsigned.aab out/Brain_Challenge_v2_PlayStore.aab
 
