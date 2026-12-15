@@ -44,7 +44,7 @@ jobs:
                       out.append(b)
                       return bytes(out)
 
-          def patch_pb(buf, in_min_sdk=False):
+          def patch_pb(buf, target_attr=""):
               i = 0
               out = bytearray()
               fields = []
@@ -67,22 +67,30 @@ jobs:
                   else:
                       return None
 
-              has_min_sdk = any(wt == 2 and val == b"minSdkVersion" for _, wt, val in fields)
+              attr = target_attr
+              for _, wt, val in fields:
+                  if wt == 2 and val in (b"minSdkVersion", b"versionCode"):
+                      attr = val.decode()
+
               for tag, wt, val in fields:
                   out.extend(write_varint(tag))
                   if wt == 0:
-                      if (in_min_sdk or has_min_sdk) and val == 21:
+                      if attr == "minSdkVersion" and val == 21:
                           val = 24
+                      elif attr == "versionCode" and val == 1:
+                          val = 2
                       out.extend(write_varint(val))
                   elif wt in (1, 5):
                       out.extend(val)
                   elif wt == 2:
                       if val == b"appinventor.ai_gauravchouhan4275.Brain_Challenge":
                           val = b"com.gauravapps.brainchallenge"
-                      elif (in_min_sdk or has_min_sdk) and val == b"21":
+                      elif attr == "minSdkVersion" and val == b"21":
                           val = b"24"
+                      elif attr == "versionCode" and val == b"1":
+                          val = b"2"
                       else:
-                          sub = patch_pb(val, in_min_sdk or has_min_sdk)
+                          sub = patch_pb(val, attr)
                           if sub is not None:
                               val = sub
                       out.extend(write_varint(len(val)))
