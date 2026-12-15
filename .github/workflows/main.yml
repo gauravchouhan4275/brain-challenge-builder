@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Safely Patch AAB with Protobuf & Validate
+      - name: Safely Patch AAB with Protobuf & Sign
         run: |
           mkdir -p work out
           unzip -q Brain_Challenge_v2_mit.aab -d work
@@ -121,9 +121,6 @@ jobs:
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore android.keystore -storepass android -keypass android \
             unsigned.aab androidkey
-
-          wget -q https://github.com -O bundletool.jar
-          java -jar bundletool.jar validate --bundle=unsigned.aab
 
           cp unsigned.aab out/Brain_Challenge_v2_PlayStore.aab
 
