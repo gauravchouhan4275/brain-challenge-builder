@@ -45,57 +45,67 @@ jobs:
                       return bytes(out)
 
           def patch_pb(buf, target_attr=""):
-              i = 0
-              out = bytearray()
-              fields = []
-              while i < len(buf):
-                  tag, i = read_varint(buf, i)
-                  fn, wt = tag >> 3, tag & 7
-                  if wt == 0:
-                      val, i = read_varint(buf, i)
-                      fields.append((tag, wt, val))
-                  elif wt == 1:
-                      val = buf[i:i+8]; i += 8
-                      fields.append((tag, wt, val))
-                  elif wt == 2:
-                      ln, i = read_varint(buf, i)
-                      val = buf[i:i+ln]; i += ln
-                      fields.append((tag, wt, val))
-                  elif wt == 5:
-                      val = buf[i:i+4]; i += 4
-                      fields.append((tag, wt, val))
-                  else:
-                      return None
-
-              attr = target_attr
-              for _, wt, val in fields:
-                  if wt == 2 and val in (b"minSdkVersion", b"versionCode"):
-                      attr = val.decode()
-
-              for tag, wt, val in fields:
-                  out.extend(write_varint(tag))
-                  if wt == 0:
-                      if attr == "minSdkVersion" and val == 21:
-                          val = 24
-                      elif attr == "versionCode" and val == 1:
-                          val = 2
-                      out.extend(write_varint(val))
-                  elif wt in (1, 5):
-                      out.extend(val)
-                  elif wt == 2:
-                      if val == b"appinventor.ai_gauravchouhan4275.Brain_Challenge":
-                          val = b"com.gauravapps.brainchallenge"
-                      elif attr == "minSdkVersion" and val == b"21":
-                          val = b"24"
-                      elif attr == "versionCode" and val == b"1":
-                          val = b"2"
+              if not buf:
+                  return None
+              try:
+                  i = 0
+                  out = bytearray()
+                  fields = []
+                  while i < len(buf):
+                      tag, i = read_varint(buf, i)
+                      fn, wt = tag >> 3, tag & 7
+                      if fn == 0:
+                          return None
+                      if wt == 0:
+                          val, i = read_varint(buf, i)
+                          fields.append((tag, wt, val))
+                      elif wt == 1:
+                          if i + 8 > len(buf): return None
+                          val = buf[i:i+8]; i += 8
+                          fields.append((tag, wt, val))
+                      elif wt == 2:
+                          ln, i = read_varint(buf, i)
+                          if i + ln > len(buf): return None
+                          val = buf[i:i+ln]; i += ln
+                          fields.append((tag, wt, val))
+                      elif wt == 5:
+                          if i + 4 > len(buf): return None
+                          val = buf[i:i+4]; i += 4
+                          fields.append((tag, wt, val))
                       else:
-                          sub = patch_pb(val, attr)
-                          if sub is not None:
-                              val = sub
-                      out.extend(write_varint(len(val)))
-                      out.extend(val)
-              return bytes(out)
+                          return None
+
+                  attr = target_attr
+                  for _, wt, val in fields:
+                      if wt == 2 and val in (b"minSdkVersion", b"versionCode"):
+                          attr = val.decode()
+
+                  for tag, wt, val in fields:
+                      out.extend(write_varint(tag))
+                      if wt == 0:
+                          if attr == "minSdkVersion" and val == 21:
+                              val = 24
+                          elif attr == "versionCode" and val == 1:
+                              val = 2
+                          out.extend(write_varint(val))
+                      elif wt in (1, 5):
+                          out.extend(val)
+                      elif wt == 2:
+                          if val == b"appinventor.ai_gauravchouhan4275.Brain_Challenge":
+                              val = b"com.gauravapps.brainchallenge"
+                          elif attr == "minSdkVersion" and val == b"21":
+                              val = b"24"
+                          elif attr == "versionCode" and val == b"1":
+                              val = b"2"
+                          else:
+                              sub = patch_pb(val, attr)
+                              if sub is not None:
+                                  val = sub
+                          out.extend(write_varint(len(val)))
+                          out.extend(val)
+                  return bytes(out)
+              except Exception:
+                  return None
 
           with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
               raw = f.read()
