@@ -119,7 +119,7 @@ jobs:
 
           cd module && zip -qr ../base.zip . && cd ..
 
-          curl -sL "https://github.com" -o bundletool.jar
+          wget -q https://github.com -O bundletool.jar
           java -jar bundletool.jar build-bundle --modules=base.zip --output=out/Brain_Challenge_v2_PlayStore.aab
 
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
@@ -133,4 +133,3 @@ jobs:
         with:
           name: Brain_Challenge_v2_PlayStore
           path: out/Brain_Challenge_v2_PlayStore.aab
-
