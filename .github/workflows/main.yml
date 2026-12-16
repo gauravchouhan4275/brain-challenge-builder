@@ -16,11 +16,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Safely Patch AAB with Protobuf & Sign
+      - name: Build Official Valid AAB via Google Bundletool
         run: |
-          mkdir -p work out
+          mkdir -p work module out
           unzip -q Brain_Challenge_v2_mit.aab -d work
-          rm -rf work/META-INF
+          cp -r work/base/* module/
 
           python3 -c '
           def read_varint(buf, i):
@@ -108,25 +108,29 @@ jobs:
               except Exception:
                   return None
 
-          with open("work/base/manifest/AndroidManifest.xml", "rb") as f:
+          with open("module/manifest/AndroidManifest.xml", "rb") as f:
               raw = f.read()
           patched = patch_pb(raw)
           assert patched is not None and b"com.gauravapps.brainchallenge" in patched
-          with open("work/base/manifest/AndroidManifest.xml", "wb") as f:
+          with open("module/manifest/AndroidManifest.xml", "wb") as f:
               f.write(patched)
-          print("Protobuf AndroidManifest patched cleanly!")
+          print("Patched manifest cleanly!")
           '
 
-          cd work && zip -qr ../unsigned.aab . && cd ..
+          cd module && zip -qr ../base.zip . && cd ..
+
+          curl -sL "https://github.com" -o bundletool.jar
+          java -jar bundletool.jar build-bundle --modules=base.zip --output=out/Brain_Challenge_v2_PlayStore.aab
 
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore android.keystore -storepass android -keypass android \
-            unsigned.aab androidkey
+            out/Brain_Challenge_v2_PlayStore.aab androidkey
 
-          cp unsigned.aab out/Brain_Challenge_v2_PlayStore.aab
+          java -jar bundletool.jar validate --bundle=out/Brain_Challenge_v2_PlayStore.aab
 
       - name: Upload Play Store Ready AAB
         uses: actions/upload-artifact@v4
         with:
           name: Brain_Challenge_v2_PlayStore
           path: out/Brain_Challenge_v2_PlayStore.aab
+
