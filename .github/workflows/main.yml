@@ -113,7 +113,7 @@ jobs:
           }
           EOF
 
-                    python3 -c '
+          python3 -c '
           ns = "http://" + "https://android.com"
           xml = f"""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
