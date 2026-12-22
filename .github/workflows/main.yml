@@ -113,9 +113,10 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > android_app/app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
+                    python3 -c '
+          ns = "http://" + "https://android.com"
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns}">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
@@ -137,8 +138,10 @@ jobs:
                       </intent-filter>
                   </activity>
               </application>
-          </manifest>
-          EOF
+          </manifest>"""
+          open("android_app/app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
+          
 
           cat << 'EOF' > android_app/app/src/main/java/com/gauravapps/brainchallenge/MainActivity.java
           package com.gauravapps.brainchallenge;
