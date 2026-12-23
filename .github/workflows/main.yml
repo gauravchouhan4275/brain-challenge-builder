@@ -90,8 +90,8 @@ jobs:
                   applicationId "com.gauravapps.brainchallenge"
                   minSdk 24
                   targetSdk 36
-                  versionCode 3
-                  versionName "3.0"
+                  versionCode 4
+                  versionName "4.0"
               }
               signingConfigs {
                   release {
@@ -127,6 +127,8 @@ jobs:
               "<manifest xmlns:android=\"" + ns + "\">",
               "    <uses-permission android:name=\"android.permission.INTERNET\" />",
               "    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />",
+              "    <uses-permission android:name=\"com.google.android.gms.permission.AD_ID\" />",
+          
               "    <application",
               "        android:label=\"Brain Challenge: Tricky Games\"",
               "        android:icon=\"@mipmap/ic_launcher\"",
