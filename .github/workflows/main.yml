@@ -1,4 +1,4 @@
-name: Build Brain Challenge V2 AAB
+name: Build Brain Challenge V3 AAB
 
 on:
   workflow_dispatch:
@@ -20,11 +20,26 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Setup Android Project with AdMob
+      - name: Setup Android Project with Icon & AdMob
         run: |
+          pip install pillow -q
           mkdir -p android_app/app/src/main/java/com/gauravapps/brainchallenge
           mkdir -p android_app/app/src/main/assets
           cp index.html android_app/app/src/main/assets/index.html
+
+          python3 -c '
+          import glob, os
+          from PIL import Image
+          files = glob.glob("file_000000007da481f48535f55*")
+          img = Image.open(files[0]).convert("RGBA")
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          for d, s in sizes.items():
+              out_dir = f"android_app/app/src/main/res/mipmap-{d}"
+              os.makedirs(out_dir, exist_ok=True)
+              resized = img.resize((s, s), Image.Resampling.LANCZOS)
+              resized.save(f"{out_dir}/ic_launcher.png")
+              resized.save(f"{out_dir}/ic_launcher_round.png")
+          '
 
           cat << 'EOF' > android_app/settings.gradle
           pluginManagement {
@@ -68,8 +83,8 @@ jobs:
                   applicationId "com.gauravapps.brainchallenge"
                   minSdk 24
                   targetSdk 36
-                  versionCode 2
-                  versionName "2.0"
+                  versionCode 3
+                  versionName "3.0"
               }
               signingConfigs {
                   release {
@@ -107,6 +122,8 @@ jobs:
               "    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />",
               "    <application",
               "        android:label=\"Brain Challenge: Tricky Games\"",
+              "        android:icon=\"@mipmap/ic_launcher\"",
+              "        android:roundIcon=\"@mipmap/ic_launcher_round\"",
               "        android:usesCleartextTraffic=\"true\"",
               "        android:hardwareAccelerated=\"true\"",
               "        android:theme=\"@style/Theme.AppCompat.NoActionBar\">",
@@ -174,7 +191,7 @@ jobs:
                       } else {
                           loadInterstitial();
                       }
-                      adHandler.postDelayed(this, 180000);
+                      adHandler.postDelayed(this, 75000);
                   }
               };
 
@@ -230,12 +247,12 @@ jobs:
                       adView.loadAd(new AdRequest.Builder().build());
 
                       loadInterstitial();
-                      adHandler.postDelayed(interstitialTimer, 180000);
+                      adHandler.postDelayed(interstitialTimer, 75000);
                   });
               }
 
               private void loadInterstitial() {
-                            InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(),
+                  InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(),
                           new InterstitialAdLoadCallback() {
                               @Override
                               public void onAdLoaded(@NonNull InterstitialAd interstitialAd) {
@@ -274,14 +291,14 @@ jobs:
           }
           EOF
 
-      - name: Build Signed AAB
+      - name: Build Signed V3 AAB
         run: |
           cd android_app
           gradle bundleRelease --no-daemon
 
-      - name: Upload V2 AAB
+      - name: Upload V3 AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Brain-Challenge-V2-AdMob-AAB
+          name: Brain-Challenge-V3-Icon-AdMob-AAB
           path: android_app/app/build/outputs/bundle/release/app-release.aab
           
