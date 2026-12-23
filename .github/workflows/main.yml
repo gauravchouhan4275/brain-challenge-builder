@@ -30,15 +30,22 @@ jobs:
           python3 -c '
           import glob, os
           from PIL import Image
-          files = glob.glob("file_000000007da481f48535f55*")
-          img = Image.open(files[0]).convert("RGBA")
-          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
-          for d, s in sizes.items():
-              out_dir = f"android_app/app/src/main/res/mipmap-{d}"
-              os.makedirs(out_dir, exist_ok=True)
-              resized = img.resize((s, s), Image.Resampling.LANCZOS)
-              resized.save(f"{out_dir}/ic_launcher.png")
-              resized.save(f"{out_dir}/ic_launcher_round.png")
+          img = None
+          for f in glob.glob("*"):
+              if os.path.isfile(f):
+                  try:
+                      img = Image.open(f).convert("RGBA")
+                      break
+                  except Exception:
+                      pass
+          if img:
+              sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+              for d, s in sizes.items():
+                  out_dir = f"android_app/app/src/main/res/mipmap-{d}"
+                  os.makedirs(out_dir, exist_ok=True)
+                  resized = img.resize((s, s), Image.Resampling.LANCZOS)
+                  resized.save(f"{out_dir}/ic_launcher.png")
+                  resized.save(f"{out_dir}/ic_launcher_round.png")
           '
 
           cat << 'EOF' > android_app/settings.gradle
